@@ -42,6 +42,9 @@ function parseLead(body: string): SalesLeadInput | { error: string } {
   if (!EMAIL.test(email)) {
     return { error: 'email must be a valid address.' };
   }
+  if (name.length > 120 || email.length > 200 || company.length > 160 || productInterest.length > 120 || notes.length > 2000) {
+    return { error: 'One or more lead fields exceed the allowed length.' };
+  }
   return { name, email, company, productInterest, notes };
 }
 

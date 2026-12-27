@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { CrmLead, DeliveryLogEntry, SalesLeadInput } from './types.js';
 
+const MAX_LEADS = 100;
+const MAX_DELIVERIES = 200;
+
 export class CrmStore {
   private readonly leads: CrmLead[] = [];
   private readonly deliveries: DeliveryLogEntry[] = [];
@@ -34,6 +37,9 @@ export class CrmStore {
     if (existing) {
       return { lead: existing, created: false };
     }
+    if (this.leads.length >= MAX_LEADS) {
+      throw new Error('The mock CRM inbox is full.');
+    }
     const lead: CrmLead = {
       id: `lead_${randomUUID()}`,
       name: input.name,
@@ -60,6 +66,9 @@ export class CrmStore {
       ...entry,
     };
     this.deliveries.unshift(recorded);
+    if (this.deliveries.length > MAX_DELIVERIES) {
+      this.deliveries.length = MAX_DELIVERIES;
+    }
     this.emit();
     return recorded;
   }

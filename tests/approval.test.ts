@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { McpToolSource, runConversation, type ChatResponse, type ProviderSession } from '@tensorpass/aiconnect';
-import { mcpPost, startTestApp, stopTestApp } from './helpers.js';
+import { mcpPost, openSession, startTestApp, stopTestApp } from './helpers.js';
 import type { AppRuntime } from '../src/app.js';
 
 let app: AppRuntime;
@@ -78,17 +78,41 @@ test('declined approval does not dispatch a webhook or write a CRM lead', async 
   assert.equal(inbox.deliveries.length, 0);
 });
 
-test('approved submit_sales_lead signs a webhook and writes one mock CRM lead', async () => {
+test('submit_sales_lead without a page session writes no CRM lead', async () => {
   app.store.reset();
   const call = await mcpPost(app.url, {
     jsonrpc: '2.0',
-    id: 9,
+    id: 8,
     method: 'tools/call',
     params: {
       name: 'submit_sales_lead',
-      arguments: { ...leadArgs, idempotencyKey: 'idem-approved-1' },
+      arguments: { ...leadArgs, idempotencyKey: 'idem-no-session' },
     },
   });
+  assert.equal(call.response.status, 200);
+  const result = call.message.result as { isError?: boolean; content: Array<{ text: string }> };
+  assert.equal(result.isError, true);
+  assert.match(result.content[0]?.text ?? '', /page session is required/);
+  assert.equal(app.store.snapshot().leads.length, 0);
+  assert.equal(app.store.snapshot().deliveries.length, 0);
+});
+
+test('approved submit_sales_lead signs a webhook and writes one mock CRM lead', async () => {
+  app.store.reset();
+  const cookie = await openSession(app.url);
+  const call = await mcpPost(
+    app.url,
+    {
+      jsonrpc: '2.0',
+      id: 9,
+      method: 'tools/call',
+      params: {
+        name: 'submit_sales_lead',
+        arguments: { ...leadArgs, idempotencyKey: 'idem-approved-1' },
+      },
+    },
+    { cookie },
+  );
   assert.equal(call.response.status, 200);
   const inbox = app.store.snapshot();
   assert.equal(inbox.leads.length, 1);

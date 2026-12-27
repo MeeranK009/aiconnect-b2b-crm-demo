@@ -33,6 +33,16 @@ export async function stopTestApp(runtime: AppRuntime): Promise<void> {
   await closeApp(runtime);
 }
 
+export async function openSession(base: string): Promise<string> {
+  const response = await fetch(`${base}/`);
+  const cookie = response.headers.getSetCookie?.()[0] ?? response.headers.get('set-cookie') ?? '';
+  const match = cookie.match(/aperture_session=([a-f0-9]+)/);
+  if (!match?.[1]) {
+    throw new Error(`Session cookie missing: ${cookie}`);
+  }
+  return `aperture_session=${match[1]}`;
+}
+
 export async function mcpPost(base: string, body: unknown, headers: Record<string, string> = {}) {
   const response = await fetch(`${base}/api/mcp`, {
     method: 'POST',
