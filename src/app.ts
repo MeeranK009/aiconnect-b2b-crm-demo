@@ -9,6 +9,7 @@ import { CrmStore } from './crm/store.js';
 import { handleCrmWebhook } from './crm/webhook.js';
 import { serveDiscovery } from './mcp/discovery.js';
 import { handleMcp } from './mcp/server.js';
+import { ensureSession, requestHasSession, SessionStore } from './session.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -71,6 +72,7 @@ function injectSiteKey(html: string, siteKey: string | undefined): string {
 
 export function createApp(options: { config: AppConfig; publicDir: string; store?: CrmStore }): AppRuntime {
   const store = options.store ?? new CrmStore();
+  const sessions = new SessionStore();
   const adapter = createCrmAdapter(options.config, store);
   const runtime: AppRuntime = {
     config: options.config,
@@ -115,6 +117,7 @@ export function createApp(options: { config: AppConfig; publicDir: string; store
       await handleMcp(request, response, {
         allowedOrigin: options.config.allowedOrigin,
         dispatcher: runtime.dispatcher,
+        allowLeadSubmit: requestHasSession(request, sessions),
       });
       return;
     }
@@ -139,11 +142,19 @@ export function createApp(options: { config: AppConfig; publicDir: string; store
     }
 
     if (pathname === '/api/crm/inbox') {
+      if (!requestHasSession(request, sessions)) {
+        json(response, 401, { error: 'unauthorized' });
+        return;
+      }
       json(response, 200, store.snapshot());
       return;
     }
 
     if (pathname === '/api/crm/events') {
+      if (!requestHasSession(request, sessions)) {
+        json(response, 401, { error: 'unauthorized' });
+        return;
+      }
       response.writeHead(200, {
         'content-type': 'text/event-stream; charset=utf-8',
         'cache-control': 'no-cache',
@@ -158,6 +169,10 @@ export function createApp(options: { config: AppConfig; publicDir: string; store
     }
 
     if (pathname === '/api/demo/redeliver' && request.method === 'POST') {
+      if (!requestHasSession(request, sessions)) {
+        json(response, 401, { error: 'unauthorized' });
+        return;
+      }
       try {
         const result = await runtime.dispatcher.redeliverLast();
         json(response, 200, result);
@@ -186,6 +201,7 @@ export function createApp(options: { config: AppConfig; publicDir: string; store
 
     if (pathname === '/' || pathname === '/index.html') {
       const html = await readFile(join(options.publicDir, 'index.html'), 'utf8');
+      ensureSession(request, response, sessions);
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       response.end(injectSiteKey(html, options.config.tensorpassSiteKey));
       return;

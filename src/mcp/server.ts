@@ -23,7 +23,10 @@ function errorResult(text: string) {
   return { isError: true, content: [{ type: 'text' as const, text }] };
 }
 
-export function createSalesMcpServer(dispatcher: WebhookDispatcher): Server {
+export function createSalesMcpServer(
+  dispatcher: WebhookDispatcher,
+  options: { allowLeadSubmit: boolean } = { allowLeadSubmit: false },
+): Server {
   const server = new Server({ name: 'aperture-sales', version: '1.0.0' }, { capabilities: { tools: {} } });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: SALES_TOOLS }));
@@ -41,6 +44,9 @@ export function createSalesMcpServer(dispatcher: WebhookDispatcher): Server {
       return 'error' in found ? errorResult(found.error) : jsonResult(found.product);
     }
     if (name === SUBMIT_SALES_LEAD) {
+      if (!options.allowLeadSubmit) {
+        return errorResult('A page session is required before a sales lead can be submitted.');
+      }
       const lead = parseSalesLead(args);
       if ('error' in lead) {
         return errorResult(lead.error);
@@ -64,12 +70,12 @@ export function createSalesMcpServer(dispatcher: WebhookDispatcher): Server {
 export async function handleMcp(
   request: IncomingMessage,
   response: ServerResponse,
-  options: { allowedOrigin: string; dispatcher: WebhookDispatcher },
+  options: { allowedOrigin: string; dispatcher: WebhookDispatcher; allowLeadSubmit: boolean },
 ): Promise<void> {
   if (prepareMcp(request, response, options.allowedOrigin)) {
     return;
   }
-  const server = createSalesMcpServer(options.dispatcher);
+  const server = createSalesMcpServer(options.dispatcher, { allowLeadSubmit: options.allowLeadSubmit });
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   response.on('close', () => {
     void transport.close();

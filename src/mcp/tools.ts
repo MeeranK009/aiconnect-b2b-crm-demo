@@ -135,6 +135,12 @@ export function parseSalesLead(args: Record<string, unknown>): SalesLeadInput | 
   if (!EMAIL.test(email)) {
     return { error: 'email must be a valid address.' };
   }
+  if (name.length > 120 || email.length > 200 || company.length > 160 || productInterest.length > 120 || notes.length > 2000) {
+    return { error: 'One or more lead fields exceed the allowed length.' };
+  }
+  if (idempotencyKey && idempotencyKey.length > 120) {
+    return { error: 'idempotencyKey is too long.' };
+  }
   return {
     name,
     email,

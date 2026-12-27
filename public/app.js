@@ -76,7 +76,11 @@ function renderInbox(snapshot) {
     const item = document.createElement('li');
     const kicker = document.createElement('div');
     kicker.className = 'kicker';
-    kicker.innerHTML = `<span>${lead.company}</span><span>${lead.adapter}</span>`;
+    const company = document.createElement('span');
+    company.textContent = lead.company;
+    const adapter = document.createElement('span');
+    adapter.textContent = lead.adapter;
+    kicker.append(company, adapter);
     const name = document.createElement('strong');
     name.textContent = `${lead.name} · ${lead.email}`;
     const interest = document.createElement('p');
@@ -115,8 +119,8 @@ function renderInbox(snapshot) {
 
 async function refreshInbox() {
   const [inbox, config] = await Promise.all([
-    fetch('/api/crm/inbox').then((response) => response.json()),
-    fetch('/api/config').then((response) => response.json()),
+    fetch('/api/crm/inbox', { credentials: 'same-origin' }).then((response) => response.json()),
+    fetch('/api/config', { credentials: 'same-origin' }).then((response) => response.json()),
   ]);
   adapterName.textContent = config.adapter;
   renderInbox(inbox);
@@ -125,14 +129,14 @@ async function refreshInbox() {
 replayBtn.addEventListener('click', async () => {
   replayBtn.disabled = true;
   try {
-    await fetch('/api/demo/redeliver', { method: 'POST' });
+    await fetch('/api/demo/redeliver', { method: 'POST', credentials: 'same-origin' });
     await refreshInbox();
   } finally {
     replayBtn.disabled = false;
   }
 });
 
-const catalog = await fetch('/api/catalog').then((response) => response.json());
+const catalog = await fetch('/api/catalog', { credentials: 'same-origin' }).then((response) => response.json());
 renderCatalog(catalog.products);
 await refreshInbox();
 
